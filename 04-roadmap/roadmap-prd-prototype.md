@@ -21,7 +21,7 @@ Quadrant rule: Value 4–5 = high value; Effort 1–2 = low effort. High/Low = Q
 | B1a | One-Click Compliance Checklist (v1: pre-filled checklist in the stop close-out) | 5 | 3 | Major Project | 70 Core | Now | Folds the compliance step into "Mark delivered" so confirming a stop takes 2 taps on one screen, which goes straight at the moment of misery and the primary metric. |
 | B1 | One-Click Compliance Checklist (full rollout) | 5 | 4 | Major Project | 70 Core | Next | Rolls out B1a to all accounts and compliance templates once the pilot shows a first-attempt confirmation lift with the guardrail holding. |
 | B2 | Smart Daily Report Auto-Fill | 3 | 4 | Time Sinker | 10 Explore | Cut | End-of-day, not per-stop, so it doesn't move first-attempt confirmation, and AI pre-fill could hide exceptions (guardrail risk). |
-| B3 | Shift Handoff Wizard | 3 | 2 | Fill-In | 70 Core | Later | Saves about 6.8 min/day for shift leads, but handoff happens once per shift, not at the stop, so it doesn't move the primary metric. |
+| B3 | Shift Handoff Wizard | 2 | 2 | Fill-In | 70 Core | Later | Saves about 6.8 min/day for shift leads, but most drivers never use it and handoff happens once per shift, not at the stop, so it doesn't move the primary metric. _(PM override: Value 3 → 2.)_ |
 | B4 | Mobile-First Coordinator Dashboard | 4 | 4 | Major Project | 70 Core | Next | Applies the 2-tap pattern proven in B1a to coordinator dispatch, compliance, and handoff. Worth doing, but too big to fit next to B1a this cycle. |
 | B5 | Step Progress Indicator | 3 | 1 | Fill-In | 70 Core | Later | Cheap polish that helps drivers get their bearings, but it adds no shortcut to confirmation and would pull the designer off B1a. |
 | B6 | Driver Alert Notifications | 4 | 2 | Quick Win | 20 Adjacent | Now | Pushes route changes and compliance flags to the driver before they arrive, so stops aren't attempted against stale info and more confirm on the first try. |
@@ -74,6 +74,29 @@ _The 10% explore bets and the rest of the backlog. Fill-Ins are distractions thi
 - **Now + Next (5 items):** 80% Core / 20% Adjacent / 0% Explore
 
 The Now lane leans Adjacent because the only quick win that moves first-attempt confirmation (B6) uses a new channel, push. No 10% Explore bet scored Value 4–5 (B7 is Value 3), so the second slot goes to B6 and Explore stays in Later. Across Now and Next the mix is 80/20/0, close to the 70/20/10 target with Explore held back until there's evidence for it.
+
+_____
+
+## Lab reflection: human baseline vs. Claude
+
+### Human baseline (picked before Claude)
+
+- **B1:** makes it more likely that a delivery gets confirmed on the first attempt.
+- **B6:** keeps the driver up to date so they make the right deliveries in the right order.
+- **B7:** could help drivers know and stay on top of what they'll be able to get done.
+
+### Override with my evidence
+
+- **Where I overrode Claude:** B3 Shift Handoff Wizard, Value 3 → 2. It isn't for most of our users, who are frontline drivers. It stays a Fill-In in Later.
+- **Did Claude over-value a Sales/Eng request my M2 interviews don't support?** No, it's well aligned.
+- **Did it underweight something my M3 cohort/funnel data strongly supports?** No. It picked the same top two items I would have (B1, B6).
+
+### Check before shipping
+
+- **Now lane:** B1a One-Click Compliance Checklist (v1) adds a pre-filled checklist on the stop card and a 2-tap "Mark delivered" on one screen, with "Report exception / failed delivery" one tap away and never behind "More". It goes live for the 3 pilot accounts. B6 Driver Alert Notifications sends push alerts for route changes and compliance flags, and tapping one opens the affected stop card.
+- **70 / 20 / 10 check:** the mix reported above matches what I intend to ship.
+- **What I cut:** B2 Smart Daily Report Auto-Fill and B8 Fleet Analytics Manager View.
+- **Later backlog:** B3 Shift Handoff Wizard, B5 Step Progress Indicator, B7 Contextual AI ETA Display (10% explore bet), and B10 In-App Coordinator Training. Where each request came from is listed in the Later table.
 
 _____
 
