@@ -102,7 +102,102 @@ _____
 
 ## PRD snippets
 
-_The key elements of your simplified PRD._
+**Title:** B1a One-Click Compliance Checklist (v1): 2-Tap Close-Out · **Author:** Me · **Status:** Draft · **Target:** High-Fidelity Prototype
+
+### 1. The big picture
+
+**Vision:** A frontline driver closes out a compliant stop at the doorstep in 2 taps, on one screen, and sees proof it was recorded, so the paper manifest can stay in the truck.
+
+**Press release**
+
+> **RouteLogic Velocity pilot: drivers close out a stop in two taps and see it recorded.** Today, marking a stop delivered takes 3 taps across 3 screens, "in the rain, at a doorstep, with a package in one hand." Then the app gives no sign the delivery was recorded, so drivers retake the photo three times (UXR-07), text their dispatcher instead (UXR-01), and 5 of 7 carry a paper manifest "just in case the app dies" (UXR-12). Velocity's new close-out puts a pre-filled compliance checklist directly on the stop card. Address, package scan and time window are ticked from GPS and scan data, and "Mark delivered → Confirm" finishes the stop without leaving the screen.
+>
+> The moment the stop is saved, the driver sees a large "Recorded" confirmation with a timestamp. If the save hasn't gone through, the driver sees "Not recorded yet" with a Retry button, never a false success. "Report exception / failed delivery" stays one tap away on every stop card, so streamlining the happy path never hides the exception data enterprise customers report on. The pilot runs for 4 weeks with 3 accounts.
+
+**Success metrics**
+
+| Type | Metric | Target |
+|---|---|---|
+| Primary | % of stops confirmed in-app on the first attempt | +25% vs. each pilot account's pre-pilot baseline by end of the 4-week pilot (go/no-go) |
+| Guardrail | Failed-delivery and exception report rate | At or above pre-pilot baseline every pilot week. Any weekly drop triggers review before go/no-go. |
+
+### 2. The details
+
+**User stories**
+
+1. **As a** frontline driver at the doorstep with a package in one hand, **I want** to mark a stop delivered in 2 taps without leaving the stop card, **so that** I can keep moving through 30–60+ stops without the paper manifest.
+   - *Acceptance:* When every checklist item is pre-filled, "Mark delivered" → "Confirm" completes the stop in exactly 2 taps with 0 screen changes. Each flagged item adds at most 1 tap.
+2. **As a** frontline driver who has retaken photos because "I don't know if it worked," **I want** an unmistakable recorded / not-recorded state after I confirm, **so that** I trust the app as my system of record and stop texting dispatch.
+   - *Acceptance:* "Recorded · HH:MM" appears only after the save succeeds, within 2 s of Confirm. A failed save shows "Not recorded yet · Retry", and Recorded is never shown for an unsaved stop.
+3. **As a** frontline driver who can't complete a delivery, **I want** "Report exception / failed delivery" on the stop card itself, **so that** I log what happened in 2 taps instead of skipping it, and my customer's exception reporting stays complete.
+   - *Acceptance:* The exception button is visible on the stop card and the close-out checklist and is never inside "More". Picking a reason logs the exception in 2 taps total.
+
+**Screens to build (exactly 3)**
+
+| # | Screen | UI elements |
+|---|---|---|
+| 1 | **Entry point: Today's route / current stop card** | Route progress ("Stop 13 of 48"), current stop card (address, customer, time window, package count), primary **Mark delivered** button (thumb zone, ≥ 56 px tall), **Report exception** button beside it, upcoming stops list. "More" holds only non-core actions. |
+| 2 | **Feature core: inline close-out checklist** (expands on the stop card, no navigation) | Checklist rows, each with a tick state and its data source (✓ Address matched · GPS 12 m; ✓ Package scanned · 1 of 1; ✓ Within window · 2–4 pm; ⚠ Photo required · *Take photo*). **Confirm delivery** button, disabled with a plain-language reason while any required item is open. Report exception stays visible. Cancel. |
+| 3 | **Success / confirmation: Recorded** | Large ✓ **Recorded** with timestamp and stop number, "First-attempt confirm" tag, **Undo** with a 10-second countdown, **Next stop** button (auto-advances after the countdown). Failure variant: ⚠ **Not recorded yet** with **Retry**, and Report exception still available. |
+
+**Functional requirements** (from Must Have)
+
+- **FR1 (M1):** From Screen 1, a fully pre-filled stop closes in exactly 2 taps ("Mark delivered", then "Confirm") with 0 page navigations. Target: ≥ 80% of pilot stops close in ≤ 2 taps.
+- **FR2 (M2):** Address match (GPS ≤ 50 m), package scan match and time-window items are pre-ticked only when a source signal confirms them. Each ticked row shows its source value.
+- **FR3 (M3):** Any required item that can't be pre-filled (photo or signature, per pilot account config) is flagged inline on Screen 2. Confirm stays disabled and shows the reason (e.g., "Take photo to confirm"). Resolving an item takes 1 tap and never leaves the card.
+- **FR4 (M4):** "Report exception / failed delivery" is visible on Screens 1, 2 and the failure variant of 3. It is reachable in 1 tap, logs with 1 more tap (reason picker) and is never placed behind "More".
+- **FR5 (M5):** "Recorded" appears within 2 s of Confirm, and only after a save acknowledgement. Without an acknowledgement the UI shows "Not recorded yet · Retry" and the stop stays open.
+- **FR6 (M5):** Each confirm writes `first_attempt = true` when the stop has no prior failed save, exception or undo-and-retry, so the primary metric is measured from the event log, not self-reported.
+
+**Smart behaviors**
+
+| Situation (If…) | Outcome (Then…) |
+|---|---|
+| GPS is > 50 m from the stop address | Address row is unticked: "⚠ Check this · you're 120 m away". The driver taps to confirm the location or reports an exception. |
+| Scanned package ID doesn't match the stop | Scan row is unticked: "⚠ Wrong package?" Confirm is disabled and Report exception is highlighted. |
+| Account requires a proof-of-delivery photo | Photo row is flagged and Confirm reads "Take photo to confirm". After the photo, the row ticks and Confirm is enabled. |
+| Save fails (weak or no signal) | "Not recorded yet · Retry". The stop stays open and is never shown as Recorded. A successful Retry is still counted as the first attempt. |
+| Driver double-taps Confirm | The action is idempotent: one record, one Recorded screen. |
+| Driver taps Undo within 10 s | The stop reopens with the checklist intact and the record is withdrawn. A re-confirm is logged as `first_attempt = false`. |
+| 10 s pass with no Undo | Auto-advance to the next stop card (Should S3). |
+
+**Technical constraints (what not to build)**
+
+- Single self-contained HTML file with inline CSS and JS. No external APIs, libraries, fonts or CDNs.
+- No login, accounts or roles. The prototype opens straight to the driver's route.
+- In-memory UI state only (the equivalent of `useState` in vanilla JS). No backend, database, localStorage or real GPS, camera or network calls. Signals come from hard-coded mock stops and a "simulate weak signal" toggle.
+
+### 3. The logistics
+
+**Features out** (Won't Have now)
+
+- **W1:** Offline queue and background sync. This is deferred to the B1 full rollout (Next). v1 shows an honest "Not recorded yet · Retry" instead.
+- **W2:** Admin-configurable checklist fields or templates beyond the 3 pilot accounts.
+- **W3:** AI auto-fill of the daily report (B2, cut for guardrail risk).
+- **W4:** Coordinator and manager views (B4 in Next, B8 cut).
+- **W5:** Removing or replacing the printed paper manifest. In-app confirmation has to win on trust first.
+
+**Edge cases**
+
+- **Weak or no signal at the doorstep:** the save fails, "Not recorded yet · Retry" appears and the stop stays open. We never queue silently and then claim success.
+- **Customer not home, refused, damaged or access issue:** Report exception → reason → logged in 2 taps. The exception rate feeds the guardrail.
+- **Wrong package scanned:** Confirm is blocked and exception is offered. We never auto-confirm a mismatched scan.
+- **Undo after auto-advance:** not available. The driver reports an exception on the closed stop through Support (out of scope for v1).
+- **Required photo not taken:** Confirm stays disabled with the reason shown, so there's no dead-end error after tapping.
+- **Safety / hallucination guard:** the checklist never ticks an item without a source signal. Every ticked row shows its evidence (GPS distance, scan ID, clock time), and missing or ambiguous data leaves the row unticked as "Check this". The UI never shows "Recorded" without a save acknowledgement. This is the exact failure that drives drivers to retake photos three times (UXR-07).
+
+**Decision log**
+
+1. **Kept Report exception at the top level, next to Mark delivered**, even though a single dominant button would be faster to scan. Burying exceptions behind "More" is exactly how the streamlined close-out could break the guardrail and the enterprise reporting customers depend on.
+2. **No offline queue in v1. We show an honest "Not recorded yet" instead.** With 2 engineers and a 4-week pilot, building sync would eat the cycle. A visible failure plus Retry fixes the trust problem ("they retake three times") without the sync engine, which moves to the B1 full rollout.
+
+**Evals**
+
+| Eval | Type | Target |
+|---|---|---|
+| Pre-fill accuracy | % accuracy | ≥ 95% of auto-ticked checklist rows match ground truth in a weekly pilot audit sample, and 0 rows ticked without a source signal |
+| Close-out time and taps | Time-on-task | Median ≤ 10 s from opening the stop card to "Recorded", and ≥ 80% of stops closed in ≤ 2 taps (baseline: 3 taps across 3 screens) |
+| False success and guardrail | Safety triggers | 0 instances of "Recorded" shown for an unsaved stop, 100% of failed saves surface "Not recorded yet", and the weekly exception report rate stays at or above the pre-pilot baseline |
 
 _____
 
@@ -110,4 +205,6 @@ _____
 
 _A visual or interactive model of your proposed solution._
 
-_[screenshot or link to your prototype]_
+**Prototype:** [`04-roadmap/prototype.html`](prototype.html)
+
+It shows the B1a doorstep close-out: a pre-filled compliance checklist on the stop card, "Mark delivered → Confirm" in 2 taps with an honest Recorded / Not recorded yet state, and "Report exception" one tap away. Four demo stops cover the happy path, a required photo, GPS drift and a wrong scan, plus a weak-signal toggle.

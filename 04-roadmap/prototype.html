@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RouteLogic Velocity — 2-Tap Close-Out Prototype (B1a)</title>
+<style>
+  /* Every text/background pair below is >= 4.5:1 (most >= 7:1) in both themes. */
+  :root, [data-theme="light"] {
+    --bg: #eef0f3; --surface: #ffffff; --sunken: #f3f4f6; --border: #c3c9d2;
+    --text: #15181d; --muted: #454c56;
+    --primary-bg: #1d4ed8; --primary-fg: #ffffff;          /* 6.7:1 */
+    --danger: #b91c1c;                                      /* 6.5:1 on white */
+    --ok-bg: #dcfce7; --ok-fg: #14532d;                     /* 8.4:1 */
+    --warn-bg: #fef3c7; --warn-fg: #78350f;                 /* 7.9:1 */
+    --err-bg: #fee2e2; --err-fg: #7f1d1d;                   /* 8.9:1 */
+    --off-bg: #e5e7eb; --off-fg: #3b414a;                   /* 8.6:1 */
+    --focus: #1d4ed8;
+  }
+  [data-theme="dark"] {
+    --bg: #0d0f13; --surface: #1b1e24; --sunken: #23272e; --border: #404754;
+    --text: #eceef1; --muted: #b9bfc8;
+    --primary-bg: #93c5fd; --primary-fg: #0b1220;           /* 10.6:1 */
+    --danger: #fca5a5;                                      /* 8.4:1 on surface */
+    --ok-bg: #14532d; --ok-fg: #dcfce7;
+    --warn-bg: #78350f; --warn-fg: #fef3c7;
+    --err-bg: #7f1d1d; --err-fg: #fee2e2;
+    --off-bg: #2f343c; --off-fg: #c9ced6;                   /* 8.2:1 */
+    --focus: #93c5fd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { display: grid; grid-template-columns: 400px minmax(0, 360px); gap: 24px; justify-content: center; padding: 20px; }
+  @media (max-width: 820px) { .wrap { grid-template-columns: 1fr; } }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  button:disabled { cursor: not-allowed; }
+
+  /* Phone */
+  .phone { background: var(--surface); border: 1px solid var(--border); border-radius: 28px; overflow: hidden;
+    min-height: 720px; display: flex; flex-direction: column; }
+  .appbar { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .appbar h1 { font-size: 1rem; margin: 0; }
+  .appbar .prog { color: var(--muted); font-size: .85rem; }
+  .more { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 4px 10px; font-size: .85rem; }
+  .screen { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .label { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+  .stop { border: 1px solid var(--border); border-radius: 16px; padding: 14px; background: var(--surface); }
+  .stop h2 { margin: 2px 0 2px; font-size: 1.2rem; }
+  .stop .who { color: var(--muted); margin: 0 0 8px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; font-size: .85rem; }
+  .fact { background: var(--sunken); color: var(--text); padding: 2px 8px; border-radius: 999px; }
+
+  .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+  .btn-primary { min-height: 60px; border: 0; border-radius: 14px; background: var(--primary-bg); color: var(--primary-fg);
+    font-size: 1.15rem; font-weight: 700; }
+  .btn-primary:disabled { background: var(--off-bg); color: var(--off-fg); font-size: 1rem; }
+  .btn-exc { min-height: 48px; border-radius: 14px; background: transparent; color: var(--danger); border: 2px solid var(--danger); font-weight: 700; }
+  .btn-ghost { min-height: 44px; border-radius: 12px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+
+  .check { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 10px; border-radius: 12px; }
+  .row.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .row.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .row .ico { font-weight: 800; text-align: center; }
+  .row .t { font-weight: 600; }
+  .row .src { font-size: .82rem; }
+  .row .fix { border: 2px solid currentColor; background: transparent; color: inherit; border-radius: 10px; padding: 6px 10px; font-weight: 700; font-size: .85rem; }
+
+  .result { border-radius: 16px; padding: 22px 16px; text-align: center; }
+  .result.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .result.err { background: var(--err-bg); color: var(--err-fg); }
+  .result .big { font-size: 2.6rem; line-height: 1; font-weight: 800; }
+  .result h2 { margin: 8px 0 4px; font-size: 1.5rem; }
+  .result p { margin: 2px 0; }
+  .tag { display: inline-block; margin-top: 8px; border: 2px solid currentColor; border-radius: 999px; padding: 2px 10px; font-size: .8rem; font-weight: 700; }
+
+  .upcoming { list-style: none; margin: 0; padding: 0; }
+  .upcoming li { padding: 8px 2px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-size: .92rem; }
+  .upcoming li span:last-child { color: var(--muted); }
+  .reasons { display: grid; gap: 8px; }
+  .reasons button { min-height: 48px; text-align: left; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--sunken); color: var(--text); font-weight: 600; }
+
+  /* Side panel */
+  .panel { display: flex; flex-direction: column; gap: 14px; }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .box h3 { margin: 0 0 8px; font-size: 1rem; }
+  .box p, .box li { color: var(--muted); font-size: .9rem; }
+  .box ul { margin: 0; padding-left: 18px; }
+  .stat { display: flex; justify-content: space-between; padding: 4px 0; }
+  .stat b { color: var(--text); }
+  .toggle { width: 100%; min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--sunken); color: var(--text); font-weight: 600; }
+  .sw { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: .95rem; }
+  .sw input { width: 20px; height: 20px; }
+  .log { font: .8rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); max-height: 220px; overflow: auto; margin: 0; white-space: pre-wrap; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" aria-label="Driver app prototype">
+    <div class="appbar">
+      <div><h1>Today's route</h1><div class="prog" id="prog"></div></div>
+      <button class="more" type="button" title="Non-core actions only">More</button>
+    </div>
+    <div class="screen" id="screen" aria-live="polite"></div>
+  </div>
+
+  <aside class="panel">
+    <div class="box">
+      <h3>Prototype controls</h3>
+      <button class="toggle" id="theme" type="button" aria-pressed="false">Switch to dark mode</button>
+      <p></p>
+      <label class="sw"><input type="checkbox" id="weak"> Simulate weak / no signal</label>
+      <p>Saves fail while this is on, so you can see the honest "Not recorded yet" state.</p>
+    </div>
+    <div class="box">
+      <h3>This stop</h3>
+      <div class="stat"><span>Taps to close out</span><b id="taps">0</b></div>
+      <div class="stat"><span>Target (all pre-filled)</span><b>≤ 2 taps</b></div>
+      <div class="stat"><span>Before Velocity</span><b>3 taps · 3 screens</b></div>
+    </div>
+    <div class="box">
+      <h3>Pilot metrics (this session)</h3>
+      <div class="stat"><span>First-attempt in-app confirms</span><b id="m1">—</b></div>
+      <div class="stat"><span>Exceptions reported (guardrail)</span><b id="m2">0</b></div>
+      <div class="stat"><span>"Recorded" shown without save</span><b>0 (by design)</b></div>
+    </div>
+    <div class="box">
+      <h3>Event log</h3>
+      <pre class="log" id="log">No events yet.</pre>
+    </div>
+    <div class="box">
+      <h3>Demo stops</h3>
+      <ul>
+        <li><b>Stop 13:</b> everything pre-filled, so it's the 2-tap happy path.</li>
+        <li><b>Stop 14:</b> the account requires a POD photo (+1 tap).</li>
+        <li><b>Stop 15:</b> GPS is 120 m away, so the address isn't auto-ticked.</li>
+        <li><b>Stop 16:</b> wrong package scanned, so Confirm is blocked and the exception path is used.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<script>
+// ---- Mock data (no APIs, no login, in-memory state only) ----
+const STOPS = [
+  { n:13, addr:"1428 Elm St, Apt 2B", who:"Dana R. · Residential", win:"2–4 pm", pkgs:1, gps:12,  scan:true,  scanId:"1Z…4471", photo:false },
+  { n:14, addr:"77 Harbor Rd",        who:"Northside Pharmacy",   win:"2–4 pm", pkgs:2, gps:8,   scan:true,  scanId:"1Z…9020", photo:true  },
+  { n:15, addr:"9 Willow Ct",         who:"M. Okafor · Residential", win:"3–5 pm", pkgs:1, gps:120, scan:true, scanId:"1Z…3318", photo:false },
+  { n:16, addr:"310 Market St",       who:"Bluebird Café",        win:"3–5 pm", pkgs:1, gps:15,  scan:false, scanId:"1Z…7702", expected:"1Z…7720", photo:false }
+];
+const TOTAL = 48;
+const REASONS = ["Customer not home", "Refused by customer", "Damaged package", "Wrong package / address", "Can't access building"];
+
+// Single state object = the "useState" of this prototype.
+const state = { i:0, view:"card", taps:0, photo:false, loc:false, saving:false, undone:false, failedOnce:false,
+                countdown:0, timer:null, weak:false, firstAttempts:0, confirms:0, exceptions:0, log:[], lastReason:"" };
+
+const $ = id => document.getElementById(id);
+const now = () => new Date().toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+function stop(){ return STOPS[state.i]; }
+function tap(){ state.taps++; }
+
+function rows(s){
+  const r = [];
+  r.push(s.gps <= 50 || state.loc
+    ? { ok:true,  t:"Address matched", src: state.loc ? "Confirmed by driver" : `GPS ${s.gps} m from door` }
+    : { ok:false, t:"Check location", src:`You're ${s.gps} m away`, fix:"I'm at the door", act:"loc" });
+  r.push(s.scan
+    ? { ok:true,  t:`Package scanned · ${s.pkgs} of ${s.pkgs}`, src:`Scan ${s.scanId}` }
+    : { ok:false, t:"Wrong package?", src:`Scanned ${s.scanId}, expected ${s.expected}` });
+  r.push({ ok:true, t:"Within delivery window", src:`${s.win} · now ${now()}` });
+  if (s.photo) r.push(state.photo
+    ? { ok:true,  t:"Proof-of-delivery photo", src:"Photo saved on device" }
+    : { ok:false, t:"Photo required", src:"Required by this account", fix:"Take photo", act:"photo" });
+  return r;
+}
+function blocker(s){
+  if (!s.scan) return "Scan doesn't match. Report an exception.";
+  if (s.gps > 50 && !state.loc) return "Confirm your location to continue";
+  if (s.photo && !state.photo) return "Take photo to confirm";
+  return "";
+}
+
+function stopCard(s, inner){
+  return `<div class="stop">
+    <div class="label">Current stop · ${s.n}</div>
+    <h2>${s.addr}</h2>
+    <p class="who">${s.who}</p>
+    <div class="facts"><span class="fact">Window ${s.win}</span><span class="fact">${s.pkgs} package${s.pkgs>1?"s":""}</span>${s.photo?'<span class="fact">Photo required</span>':""}</div>
+    ${inner}
+  </div>`;
+}
+
+function render(){
+  clearInterval(state.timer);
+  const s = stop(); const el = $("screen");
+  $("prog").textContent = s ? `Stop ${s.n} of ${TOTAL}` : `All demo stops done`;
+  $("taps").textContent = state.taps;
+  $("m1").textContent = state.confirms ? `${state.firstAttempts} of ${state.confirms} (${Math.round(100*state.firstAttempts/state.confirms)}%)` : "—";
+  $("m2").textContent = state.exceptions;
+  $("log").textContent = state.log.length ? state.log.join("\n") : "No events yet.";
+
+  if (!s) {
+    el.innerHTML = `<div class="result ok"><div class="big" aria-hidden="true">✓</div><h2>Demo route complete</h2><p>Reload the page to run the demo stops again.</p></div>`;
+    return;
+  }
+  const upcoming = STOPS.slice(state.i + 1).map(u => `<li><span>${u.n} · ${u.addr}</span><span>${u.win}</span></li>`).join("")
+                 || `<li><span>No more demo stops</span><span></span></li>`;
+
+  if (state.view === "card") {
+    el.innerHTML = stopCard(s, `<div class="actions">
+        <button class="btn-primary" data-a="open">Mark delivered</button>
+        <button class="btn-exc" data-a="exc">Report exception / failed delivery</button>
+      </div>`) + `<div><div class="label">Up next</div><ul class="upcoming">${upcoming}</ul></div>`;
+  }
+
+  if (state.view === "check") {
+    const b = blocker(s);
+    const list = rows(s).map(r => `<li class="row ${r.ok?"ok":"warn"}">
+        <span class="ico" aria-hidden="true">${r.ok?"✓":"!"}</span>
+        <span><span class="t">${r.t}</span><br><span class="src">${r.src}</span></span>
+        ${r.fix ? `<button class="fix" data-a="${r.act}">${r.fix}</button>` : "<span></span>"}
+        <span class="sr">${r.ok?"complete":"needs attention"}</span>
+      </li>`).join("");
+    el.innerHTML = stopCard(s, `<div class="label" style="margin-top:12px">Compliance checklist · pre-filled</div>
+      <ul class="check">${list}</ul>
+      <div class="actions">
+        <button class="btn-primary" data-a="confirm" ${b||state.saving?"disabled":""}>${state.saving ? "Saving…" : (b || "Confirm delivery")}</button>
+        <button class="btn-exc" data-a="exc">Report exception / failed delivery</button>
+        <button class="btn-ghost" data-a="cancel">Cancel</button>
+      </div>`);
+  }
+
+  if (state.view === "recorded") {
+    el.innerHTML = `<div class="result ok" role="status">
+        <div class="big" aria-hidden="true">✓</div>
+        <h2>Recorded</h2>
+        <p>Stop ${s.n} · ${s.addr}</p><p>Saved at ${state.savedAt}</p>
+        <span class="tag">${state.undone ? "Re-confirmed" : "First-attempt confirm"}</span>
+      </div>
+      <div class="actions">
+        <button class="btn-primary" data-a="next">Next stop (${state.countdown}s)</button>
+        <button class="btn-ghost" data-a="undo">Undo (${state.countdown}s)</button>
+      </div>`;
+    state.timer = setInterval(() => {
+      state.countdown--;
+      if (state.countdown <= 0) { advance(); return; }
+      el.querySelector('[data-a="next"]').textContent = `Next stop (${state.countdown}s)`;
+      el.querySelector('[data-a="undo"]').textContent = `Undo (${state.countdown}s)`;
+    }, 1000);
+  }
+
+  if (state.view === "failed") {
+    el.innerHTML = `<div class="result err" role="alert">
+        <div class="big" aria-hidden="true">!</div>
+        <h2>Not recorded yet</h2>
+        <p>Stop ${s.n} is still open. No signal, so the save didn't go through.</p>
+        <p>Your checklist is kept. Nothing was lost.</p>
+      </div>
+      <div class="actions">
+        <button class="btn-primary" data-a="confirm" ${state.saving?"disabled":""}>${state.saving?"Saving…":"Retry"}</button>
+        <button class="btn-exc" data-a="exc">Report exception / failed delivery</button>
+      </div>`;
+  }
+
+  if (state.view === "exc") {
+    el.innerHTML = stopCard(s, `<div class="label" style="margin-top:12px">What happened?</div>
+      <div class="reasons" style="margin-top:8px">${REASONS.map(r => `<button data-a="reason" data-r="${r}">${r}</button>`).join("")}</div>
+      <div class="actions"><button class="btn-ghost" data-a="cancel">Back</button></div>`);
+  }
+
+  if (state.view === "excDone") {
+    el.innerHTML = `<div class="result err" role="status">
+        <div class="big" aria-hidden="true">✓</div>
+        <h2>Exception recorded</h2>
+        <p>Stop ${s.n} · ${state.lastReason}</p><p>Logged at ${state.savedAt}. Dispatch can see it.</p>
+      </div>
+      <div class="actions"><button class="btn-primary" data-a="next">Next stop</button></div>`;
+  }
+}
+
+function save(){
+  if (state.saving) return;                       // idempotent: double-tap = one record
+  state.saving = true; render();
+  setTimeout(() => {
+    state.saving = false;
+    const s = stop();
+    if (state.weak) {                              // never fake success
+      state.failedOnce = true;
+      state.log.unshift(`${now()}  stop ${s.n}  save_failed (no ack)`);
+      state.view = "failed"; render(); return;
+    }
+    const first = !state.undone;                   // a failed save + successful retry still counts as first attempt
+    state.confirms++; if (first) state.firstAttempts++;
+    state.savedAt = now(); state.countdown = 10; state.view = "recorded";
+    state.log.unshift(`${state.savedAt}  stop ${s.n}  delivered  first_attempt=${first}  taps=${state.taps}`);
+    render();
+  }, 700);
+}
+
+function advance(){
+  clearInterval(state.timer);
+  Object.assign(state, { i: state.i + 1, view:"card", taps:0, photo:false, loc:false, undone:false, failedOnce:false });
+  render();
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b || b.disabled) return;
+  const a = b.dataset.a; const s = stop();
+  if (["open","confirm","photo","loc","exc","reason"].includes(a)) tap();
+  if (a === "open")   state.view = "check";
+  if (a === "photo")  state.photo = true;
+  if (a === "loc")    state.loc = true;
+  if (a === "cancel") state.view = "card";
+  if (a === "exc")    state.view = "exc";
+  if (a === "reason") {
+    state.exceptions++; state.lastReason = b.dataset.r; state.savedAt = now();
+    state.log.unshift(`${state.savedAt}  stop ${s.n}  exception  "${b.dataset.r}"`);
+    state.view = "excDone";
+  }
+  if (a === "undo") {
+    clearInterval(state.timer);
+    state.confirms--; if (!state.undone) state.firstAttempts--;
+    state.undone = true;
+    state.log.unshift(`${now()}  stop ${s.n}  undo (record withdrawn)`);
+    state.view = "check";
+  }
+  if (a === "next")    { advance(); return; }
+  if (a === "confirm") { save(); return; }
+  render();
+});
+
+$("weak").addEventListener("change", e => { state.weak = e.target.checked; });
+
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  $("theme").setAttribute("aria-pressed", String(t === "dark"));
+}
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+setTheme(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+render();
+</script>
+</body>
+</html>
