@@ -165,7 +165,7 @@ _____
 
 - Single self-contained HTML file with inline CSS and JS. No external APIs, libraries, fonts or CDNs.
 - No login, accounts or roles. The prototype opens straight to the driver's route.
-- In-memory UI state only (the equivalent of `useState` in vanilla JS). No backend, database, localStorage or real GPS, camera or network calls. Signals come from hard-coded mock stops and a "simulate weak signal" toggle.
+- In-memory UI state only (the equivalent of `useState` in vanilla JS). No backend, database, localStorage or real GPS or network calls. Signals come from hard-coded mock stops and a "simulate weak signal" toggle. The delivery photo uses the browser's own file/camera picker and stays in memory on the device; it's never uploaded.
 
 ### 3. The logistics
 

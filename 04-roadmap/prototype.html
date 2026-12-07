@@ -95,6 +95,26 @@
   .sw { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: .95rem; }
   .sw input { width: 20px; height: 20px; }
   .log { font: .8rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); max-height: 220px; overflow: auto; margin: 0; white-space: pre-wrap; }
+  .phone { position: relative; }
+  .row.opt { background: var(--sunken); color: var(--text); }
+  .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 2px solid currentColor; vertical-align: middle; }
+  .menu { position: absolute; top: 58px; right: 12px; z-index: 5; width: 250px; background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .menu[hidden] { display: none; }
+  .menu button { display: block; width: 100%; text-align: left; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); }
+  .menu button:hover { background: var(--sunken); }
+  .menu .note { font-size: .8rem; color: var(--muted); padding: 8px 12px 4px; border-top: 1px solid var(--border); margin-top: 4px; }
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; background: var(--text); color: var(--surface);
+    border-radius: 12px; padding: 12px 14px; font-size: .9rem; }
+  .toast[hidden] { display: none; }
+  textarea { width: 100%; min-height: 84px; font: inherit; color: var(--text); background: var(--sunken); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+  textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .hintline { font-size: .82rem; color: var(--muted); margin: 4px 0 0; }
+  .manifest { list-style: none; margin: 0; padding: 0; }
+  .manifest li { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+  .manifest .st { font-size: .8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; align-self: center; }
+  .st-ok { background: var(--ok-bg); color: var(--ok-fg); } .st-exc { background: var(--err-bg); color: var(--err-fg); }
+  .st-open { background: var(--off-bg); color: var(--off-fg); } .st-cur { background: var(--primary-bg); color: var(--primary-fg); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
@@ -103,9 +123,19 @@
   <div class="phone" aria-label="Driver app prototype">
     <div class="appbar">
       <div><h1>Today's route</h1><div class="prog" id="prog"></div></div>
-      <button class="more" type="button" title="Non-core actions only">More</button>
+      <button class="more" id="moreBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">More</button>
+    </div>
+    <div class="menu" id="moreMenu" role="menu" hidden>
+      <button role="menuitem" data-a="menu" data-m="manifest">Full route manifest</button>
+      <button role="menuitem" data-a="menu" data-m="call">Call customer</button>
+      <button role="menuitem" data-a="menu" data-m="dispatch">Message dispatch</button>
+      <button role="menuitem" data-a="menu" data-m="map">Route map</button>
+      <button role="menuitem" data-a="menu" data-m="help">Help</button>
+      <div class="note">Mark delivered and Report exception are never in here. They stay on the stop card.</div>
     </div>
     <div class="screen" id="screen" aria-live="polite"></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   </div>
 
   <aside class="panel">
@@ -136,9 +166,10 @@
       <h3>Demo stops</h3>
       <ul>
         <li><b>Stop 13:</b> everything pre-filled, so it's the 2-tap happy path.</li>
-        <li><b>Stop 14:</b> the account requires a POD photo (+1 tap).</li>
+        <li><b>Stop 14:</b> the account requires a POD photo (+1 tap). Other stops can add one optionally.</li>
         <li><b>Stop 15:</b> GPS is 120 m away, so the address isn't auto-ticked.</li>
-        <li><b>Stop 16:</b> wrong package scanned, so Confirm is blocked and the exception path is used.</li>
+        <li><b>Stop 16:</b> wrong package scanned, so Confirm is blocked and the exception path is used (try "Other").</li>
+        <li><b>More:</b> opens non-core actions, including a full route manifest that replaces the paper copy.</li>
       </ul>
     </div>
   </aside>
@@ -154,10 +185,14 @@ const STOPS = [
 ];
 const TOTAL = 48;
 const REASONS = ["Customer not home", "Refused by customer", "Damaged package", "Wrong package / address", "Can't access building"];
+const MENU_MSG = { call:"Calling the customer isn't built in this prototype.", dispatch:"Messaging dispatch isn't built in this prototype.",
+                   map:"The route map isn't built in this prototype.", help:"Help isn't built in this prototype." };
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 
 // Single state object = the "useState" of this prototype.
 const state = { i:0, view:"card", taps:0, photo:false, loc:false, saving:false, undone:false, failedOnce:false,
-                countdown:0, timer:null, weak:false, firstAttempts:0, confirms:0, exceptions:0, log:[], lastReason:"" };
+                countdown:0, timer:null, weak:false, firstAttempts:0, confirms:0, exceptions:0, log:[], lastReason:"",
+                photoUrl:"", status:{}, prevView:"card", otherText:"" };
 
 const $ = id => document.getElementById(id);
 const now = () => new Date().toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
@@ -173,9 +208,9 @@ function rows(s){
     ? { ok:true,  t:`Package scanned · ${s.pkgs} of ${s.pkgs}`, src:`Scan ${s.scanId}` }
     : { ok:false, t:"Wrong package?", src:`Scanned ${s.scanId}, expected ${s.expected}` });
   r.push({ ok:true, t:"Within delivery window", src:`${s.win} · now ${now()}` });
-  if (s.photo) r.push(state.photo
-    ? { ok:true,  t:"Proof-of-delivery photo", src:"Photo saved on device" }
-    : { ok:false, t:"Photo required", src:"Required by this account", fix:"Take photo", act:"photo" });
+  if (state.photo) r.push({ ok:true, t:"Delivery photo attached", src:`<img class="thumb" src="${state.photoUrl}" alt="Delivery photo preview">`, fix:"Retake", act:"photo" });
+  else if (s.photo) r.push({ ok:false, t:"Photo required", src:"Required by this account", fix:"Take photo", act:"photo" });
+  else r.push({ opt:true, t:"Delivery photo", src:"Optional for this account", fix:"Add photo", act:"photo" });
   return r;
 }
 function blocker(s){
@@ -220,11 +255,11 @@ function render(){
 
   if (state.view === "check") {
     const b = blocker(s);
-    const list = rows(s).map(r => `<li class="row ${r.ok?"ok":"warn"}">
-        <span class="ico" aria-hidden="true">${r.ok?"✓":"!"}</span>
+    const list = rows(s).map(r => `<li class="row ${r.opt?"opt":r.ok?"ok":"warn"}">
+        <span class="ico" aria-hidden="true">${r.opt?"+":r.ok?"✓":"!"}</span>
         <span><span class="t">${r.t}</span><br><span class="src">${r.src}</span></span>
         ${r.fix ? `<button class="fix" data-a="${r.act}">${r.fix}</button>` : "<span></span>"}
-        <span class="sr">${r.ok?"complete":"needs attention"}</span>
+        <span class="sr">${r.opt?"optional":r.ok?"complete":"needs attention"}</span>
       </li>`).join("");
     el.innerHTML = stopCard(s, `<div class="label" style="margin-top:12px">Compliance checklist · pre-filled</div>
       <ul class="check">${list}</ul>
@@ -240,6 +275,7 @@ function render(){
         <div class="big" aria-hidden="true">✓</div>
         <h2>Recorded</h2>
         <p>Stop ${s.n} · ${s.addr}</p><p>Saved at ${state.savedAt}</p>
+        ${state.photo ? `<p><img class="thumb" src="${state.photoUrl}" alt="Delivery photo"> Photo attached</p>` : ""}
         <span class="tag">${state.undone ? "Re-confirmed" : "First-attempt confirm"}</span>
       </div>
       <div class="actions">
@@ -269,15 +305,42 @@ function render(){
 
   if (state.view === "exc") {
     el.innerHTML = stopCard(s, `<div class="label" style="margin-top:12px">What happened?</div>
-      <div class="reasons" style="margin-top:8px">${REASONS.map(r => `<button data-a="reason" data-r="${r}">${r}</button>`).join("")}</div>
+      <div class="reasons" style="margin-top:8px">${REASONS.map(r => `<button data-a="reason" data-r="${r}">${r}</button>`).join("")}
+        <button data-a="other">Other (describe what happened)</button></div>
       <div class="actions"><button class="btn-ghost" data-a="cancel">Back</button></div>`);
+  }
+
+  if (state.view === "excOther") {
+    el.innerHTML = stopCard(s, `<label class="label" for="otherText" style="display:block;margin-top:12px">Other: what happened?</label>
+      <textarea id="otherText" maxlength="140" placeholder="e.g. Dog in yard, couldn't reach door">${esc(state.otherText)}</textarea>
+      <p class="hintline" id="otherHint">Write at least 3 characters so dispatch knows what happened.</p>
+      <div class="actions">
+        <button class="btn-primary" data-a="otherSubmit" ${state.otherText.trim().length < 3 ? "disabled" : ""}>Log exception</button>
+        <button class="btn-ghost" data-a="exc">Back</button>
+      </div>`);
+    const ta = $("otherText"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.addEventListener("input", () => {
+      state.otherText = ta.value;
+      el.querySelector('[data-a="otherSubmit"]').disabled = ta.value.trim().length < 3;
+    });
+  }
+
+  if (state.view === "manifest") {
+    const items = STOPS.map((u, k) => {
+      const st = state.status[u.n];
+      const [cls, txt] = st ? (st.startsWith("Exception") ? ["st-exc", "Exception"] : ["st-ok", "Delivered"])
+                            : (k === state.i ? ["st-cur", "Current"] : ["st-open", "Open"]);
+      return `<li><span><b>${u.n}</b> · ${u.addr}<br><span class="hintline">${u.who} · ${u.win}${st && st !== "Delivered" ? " · " + esc(st) : ""}</span></span><span class="st ${cls}">${txt}</span></li>`;
+    }).join("");
+    el.innerHTML = `<div><div class="label">Full route manifest · demo stops</div><ul class="manifest">${items}</ul></div>
+      <div class="actions"><button class="btn-ghost" data-a="back">Back</button></div>`;
   }
 
   if (state.view === "excDone") {
     el.innerHTML = `<div class="result err" role="status">
         <div class="big" aria-hidden="true">✓</div>
         <h2>Exception recorded</h2>
-        <p>Stop ${s.n} · ${state.lastReason}</p><p>Logged at ${state.savedAt}. Dispatch can see it.</p>
+        <p>Stop ${s.n} · ${esc(state.lastReason)}</p><p>Logged at ${state.savedAt}. Dispatch can see it.</p>
       </div>
       <div class="actions"><button class="btn-primary" data-a="next">Next stop</button></div>`;
   }
@@ -297,35 +360,56 @@ function save(){
     const first = !state.undone;                   // a failed save + successful retry still counts as first attempt
     state.confirms++; if (first) state.firstAttempts++;
     state.savedAt = now(); state.countdown = 10; state.view = "recorded";
-    state.log.unshift(`${state.savedAt}  stop ${s.n}  delivered  first_attempt=${first}  taps=${state.taps}`);
+    state.status[s.n] = "Delivered";
+    state.log.unshift(`${state.savedAt}  stop ${s.n}  delivered  first_attempt=${first}  photo=${state.photo?"yes":"no"}  taps=${state.taps}`);
     render();
   }, 700);
 }
 
 function advance(){
   clearInterval(state.timer);
-  Object.assign(state, { i: state.i + 1, view:"card", taps:0, photo:false, loc:false, undone:false, failedOnce:false });
+  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+  Object.assign(state, { i: state.i + 1, view:"card", taps:0, photo:false, photoUrl:"", loc:false, undone:false, failedOnce:false, otherText:"" });
   render();
 }
 
 document.addEventListener("click", e => {
+  const menu = $("moreMenu");
+  if (e.target.closest("#moreBtn")) { setMenu(menu.hidden); return; }
+  if (!menu.hidden && !e.target.closest("#moreMenu")) setMenu(false);
   const b = e.target.closest("[data-a]"); if (!b || b.disabled) return;
   const a = b.dataset.a; const s = stop();
-  if (["open","confirm","photo","loc","exc","reason"].includes(a)) tap();
+  if (a === "menu") {
+    setMenu(false);
+    if (b.dataset.m === "manifest") {
+      if (state.view !== "manifest") state.prevView = state.view;
+      state.view = "manifest"; render();
+    } else toast(MENU_MSG[b.dataset.m]);
+    return;
+  }
+  if (a === "back") { state.view = state.prevView; render(); return; }
+  if (["open","confirm","photo","loc","exc","reason","other","otherSubmit"].includes(a)) tap();
   if (a === "open")   state.view = "check";
-  if (a === "photo")  state.photo = true;
+  if (a === "photo")  { $("photoInput").click(); render(); return; }
+  if (a === "other")  state.view = "excOther";
+  if (a === "otherSubmit") {
+    const txt = "Other: " + state.otherText.trim();
+    state.exceptions++; state.lastReason = txt; state.savedAt = now(); state.status[s.n] = "Exception · " + txt;
+    state.log.unshift(`${state.savedAt}  stop ${s.n}  exception  "${txt}"`);
+    state.view = "excDone";
+  }
   if (a === "loc")    state.loc = true;
   if (a === "cancel") state.view = "card";
   if (a === "exc")    state.view = "exc";
   if (a === "reason") {
-    state.exceptions++; state.lastReason = b.dataset.r; state.savedAt = now();
+    state.exceptions++; state.lastReason = b.dataset.r; state.savedAt = now(); state.status[s.n] = "Exception · " + b.dataset.r;
     state.log.unshift(`${state.savedAt}  stop ${s.n}  exception  "${b.dataset.r}"`);
     state.view = "excDone";
   }
   if (a === "undo") {
     clearInterval(state.timer);
     state.confirms--; if (!state.undone) state.firstAttempts--;
-    state.undone = true;
+    state.undone = true; delete state.status[s.n];
     state.log.unshift(`${now()}  stop ${s.n}  undo (record withdrawn)`);
     state.view = "check";
   }
@@ -335,6 +419,28 @@ document.addEventListener("click", e => {
 });
 
 $("weak").addEventListener("change", e => { state.weak = e.target.checked; });
+
+$("photoInput").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (!f.type.startsWith("image/")) { toast("That file isn't an image. Choose a photo."); e.target.value = ""; return; }
+  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+  state.photoUrl = URL.createObjectURL(f); state.photo = true; e.target.value = "";
+  state.log.unshift(`${now()}  stop ${stop().n}  photo_attached  "${f.name}"`);
+  render();
+});
+
+function setMenu(open){
+  $("moreMenu").hidden = !open;
+  $("moreBtn").setAttribute("aria-expanded", String(open));
+  if (open) $("moreMenu").querySelector("button").focus();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("moreMenu").hidden) { setMenu(false); $("moreBtn").focus(); } });
+
+let toastTimer;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+}
 
 function setTheme(t){
   document.documentElement.dataset.theme = t;
