@@ -136,7 +136,7 @@ _____
 
 | # | Screen | UI elements |
 |---|---|---|
-| 1 | **Entry point: Today's route / current stop card** | Route progress ("Stop 13 of 48"), current stop card (address, customer, time window, package count), primary **Mark delivered** button (thumb zone, ≥ 56 px tall), **Report exception** button beside it, upcoming stops list. "More" holds only non-core actions. |
+| 1 | **Entry point: Today's route / current stop card** | Route progress ("Stop 13 of 48"), current stop card (address, customer, time window, package count), primary **Mark delivered** button (thumb zone, ≥ 56 px tall), **Report exception** button beside it, upcoming stops list. "More" opens a menu of non-core actions only: full route manifest (replaces the paper copy), call customer, message dispatch, route map, help. |
 | 2 | **Feature core: inline close-out checklist** (expands on the stop card, no navigation) | Checklist rows, each with a tick state and its data source (✓ Address matched · GPS 12 m; ✓ Package scanned · 1 of 1; ✓ Within window · 2–4 pm; ⚠ Photo required · *Take photo*). **Confirm delivery** button, disabled with a plain-language reason while any required item is open. Report exception stays visible. Cancel. |
 | 3 | **Success / confirmation: Recorded** | Large ✓ **Recorded** with timestamp and stop number, "First-attempt confirm" tag, **Undo** with a 10-second countdown, **Next stop** button (auto-advances after the countdown). Failure variant: ⚠ **Not recorded yet** with **Retry**, and Report exception still available. |
 
@@ -160,6 +160,9 @@ _____
 | Driver double-taps Confirm | The action is idempotent: one record, one Recorded screen. |
 | Driver taps Undo within 10 s | The stop reopens with the checklist intact and the record is withdrawn. A re-confirm is logged as `first_attempt = false`. |
 | 10 s pass with no Undo | Auto-advance to the next stop card (Should S3). |
+| Exception reason isn't in the list | "Other (describe what happened)" opens a note (3–140 characters, required) so dispatch never gets a blank exception. *(Added after prototype testing.)* |
+| Account doesn't require a photo | The checklist shows an optional "Add photo" row. It never blocks Confirm, so the 2-tap close-out still holds. *(Added after prototype testing.)* |
+| Driver taps "More" | A menu of non-core actions opens, including the full route manifest with each stop's status. Mark delivered and Report exception never move into it. *(Added after prototype testing.)* |
 
 **Technical constraints (what not to build)**
 
@@ -184,6 +187,8 @@ _____
 - **Wrong package scanned:** Confirm is blocked and exception is offered. We never auto-confirm a mismatched scan.
 - **Undo after auto-advance:** not available. The driver reports an exception on the closed stop through Support (out of scope for v1).
 - **Required photo not taken:** Confirm stays disabled with the reason shown, so there's no dead-end error after tapping.
+- **Photo upload:** the driver attaches a photo from the camera or gallery. A non-image file is rejected with a message, and Retake replaces the photo.
+- **Exception doesn't fit a listed reason:** "Other" requires a short note before it can be logged. The note is shown as plain text, never interpreted as markup.
 - **Safety / hallucination guard:** the checklist never ticks an item without a source signal. Every ticked row shows its evidence (GPS distance, scan ID, clock time), and missing or ambiguous data leaves the row unticked as "Check this". The UI never shows "Recorded" without a save acknowledgement. This is the exact failure that drives drivers to retake photos three times (UXR-07).
 
 **Decision log**
@@ -207,4 +212,27 @@ _A visual or interactive model of your proposed solution._
 
 **Prototype:** [`04-roadmap/prototype.html`](prototype.html)
 
-It shows the B1a doorstep close-out: a pre-filled compliance checklist on the stop card, "Mark delivered → Confirm" in 2 taps with an honest Recorded / Not recorded yet state, and "Report exception" one tap away. Four demo stops cover the happy path, a required photo, GPS drift and a wrong scan, plus a weak-signal toggle.
+It shows the B1a doorstep close-out: a pre-filled compliance checklist on the stop card, "Mark delivered → Confirm" in 2 taps with an honest Recorded / Not recorded yet state, and "Report exception" one tap away. Four demo stops cover the happy path, a required photo, GPS drift and a wrong scan, plus a weak-signal toggle. After testing it also has photo upload, an "Other" exception note and a working "More" menu with the full route manifest.
+
+_____
+
+## PRD & prototype sprint reflection (Module 4)
+
+### Confirm Claude's read, then audit MoSCoW
+
+- **My finalized Must-Haves (after overriding the AI):**
+  - **M1. 2-tap close-out on one screen.** Tap "Mark delivered" on the stop card, then tap "Confirm". No screen changes and nothing behind "More".
+  - **M2. Pre-filled compliance checklist inline on the stop card.** Items we can fill from route, scan and GPS data (address match, package scan, time window) are already ticked, so the driver confirms instead of typing.
+  - **M3. Required items flagged inline.** If an item can't be pre-filled (for example, a photo or signature the account requires), it's flagged on the same card. "Confirm" stays disabled until it's done, with no detour to another screen.
+  - **M4. "Report exception / failed delivery" one tap from the stop card.** It sits next to "Mark delivered", never behind "More". This protects the guardrail.
+  - **M5. Clear confirmed state, logged as a first-attempt confirm.** The stop visibly flips to Delivered with a timestamp and is recorded as a first-attempt in-app confirm. Without this the driver doesn't trust it (and keeps the paper), and we can't measure the metric.
+- **What I demoted from Must → Should/Won't, and why:** None. I believe all five Musts are necessary.
+- **One thing my PRD makes explicit that a vague brief would have missed:** exactly what is *not* in this Now work, and what is planned for Next or later, such as further enhancements to the stop card workflow.
+
+### Check the prototype before you ship
+
+- **Where the prototype revealed a gap in my PRD logic (and what I updated):**
+  - **No "Other" exception reason.** Added "Other (describe what happened)" with a required note, plus a smart behavior and an edge case in the PRD.
+  - **No way to upload a delivery photo.** Added a real photo upload that's required where the account needs it and optional elsewhere, and updated the technical constraints and edge cases.
+  - **"More" didn't open.** Made it a working menu of non-core actions, including a full route manifest, and spelled out what lives there in Screen 1 and the smart behaviors.
+- **My prototype check:** [04-roadmap/prototype.html](https://github.com/acooper-medallia/pm-final-project/blob/main/04-roadmap/prototype.html)
