@@ -116,10 +116,12 @@ _____
 
 **Success metrics**
 
-| Type | Metric | Target |
-|---|---|---|
-| Primary | % of stops confirmed in-app on the first attempt | +25% vs. each pilot account's pre-pilot baseline by end of the 4-week pilot (go/no-go) |
-| Guardrail | Failed-delivery and exception report rate | At or above pre-pilot baseline every pilot week. Any weekly drop triggers review before go/no-go. |
+| Type | Metric | Baseline | Target |
+|---|---|---|---|
+| Primary | % of stops confirmed in-app on the first attempt | **~65% (estimated)** | **~81%**, a +25% relative lift (65% × 1.25), by end of the 4-week pilot (go/no-go) |
+| Guardrail | Failed-delivery and exception report rate | Pre-pilot rate per account (measured in week 0) | At or above baseline every pilot week. Any weekly drop triggers review before go/no-go. |
+
+**How the ~65% baseline was derived:** the raw M3 funnel numbers weren't saved, so the baseline is estimated from the strongest available data point. About 35% of proof-of-delivery photo uploads fail silently with no retry (BUG-2061), so at most about 65% of stops confirm in-app on the first try. Other evidence suggests the real rate is lower, so treat 65% as a ceiling: 5 of 7 drivers keep a paper manifest (UXR-12), some text dispatch instead of confirming (UXR-01), and Android 12/13 crashes at about 40+ stops and loses the rest of the route (BUG-2031). One caveat: the 35% applies on weak signal, so it may overstate failures on good-signal routes. **Validation:** confirm the real baseline from the 3 pilot accounts' event logs over the 2 weeks before launch, then keep the target at a +25% relative lift on that measured number.
 
 ### 2. The details
 
